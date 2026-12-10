@@ -11,8 +11,8 @@
       --border: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-2: #34d399;
+      --accent: #e2e8f0;
+      --accent-2: #fb923c;
     }
 
     * { box-sizing: border-box; }
@@ -183,7 +183,7 @@
     <section class="card">
       <h2>Live Mesh Visualizer</h2>
       <canvas id="gearCanvas" width="600" height="360"></canvas>
-      <p class="hint">Driven gear rotates in the opposite direction at N1 / N2 times the driver speed.</p>
+      <p class="hint">Silver driver gear meshes with the copper driven gear in opposite rotation.</p>
     </section>
   </main>
 
@@ -203,6 +203,22 @@
 
     let angle1 = 0;
     let lastTime = performance.now();
+
+    const silverGear = {
+      highlight: "#f8fafc",
+      mid: "#94a3b8",
+      shadow: "#334155",
+      rim: "#e2e8f0",
+      cutoutEdge: "#475569",
+    };
+
+    const copperGear = {
+      highlight: "#ffedd5",
+      mid: "#ea580c",
+      shadow: "#7c2d12",
+      rim: "#fdba74",
+      cutoutEdge: "#9a3412",
+    };
 
     function getParams() {
       const n1 = Math.max(6, Math.min(120, Number(teeth1El.value) || 16));
@@ -224,50 +240,113 @@
       torqueOut.textContent = `${ratio.toFixed(2)}x`;
     }
 
-    function drawGear(cx, cy, pitchRadius, teeth, angle, strokeColor, fillColor) {
-      const toothDepth = Math.min(14, Math.max(5, (pitchRadius * 2 * Math.PI) / (teeth * 2.4)));
-      const outerR = pitchRadius + toothDepth * 0.55;
-      const rootR = pitchRadius - toothDepth * 0.45;
+    function drawGear(cx, cy, pitchRadius, teeth, angle, palette) {
+      const toothDepth = Math.min(16, Math.max(6, (pitchRadius * 2 * Math.PI) / (teeth * 2.15)));
+      const outerR = pitchRadius + toothDepth * 0.58;
+      const rootR = pitchRadius - toothDepth * 0.42;
       const step = (Math.PI * 2) / teeth;
+
+      function traceGearPath() {
+        ctx.beginPath();
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const a1 = a0 + step * 0.14;
+          const a2 = a0 + step * 0.28;
+          const a3 = a0 + step * 0.62;
+          const a4 = a0 + step * 0.76;
+
+          if (i === 0) {
+            ctx.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+          } else {
+            ctx.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+          }
+          ctx.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
+          ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+          ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+          ctx.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
+        }
+        ctx.closePath();
+      }
 
       ctx.save();
       ctx.translate(cx, cy);
+
+      // Silhouette drop shadow
+      ctx.save();
+      ctx.translate(3, 6);
+      ctx.rotate(angle);
+      traceGearPath();
+      ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
+      ctx.fill();
+      ctx.restore();
+
       ctx.rotate(angle);
 
-      ctx.beginPath();
-      for (let i = 0; i < teeth; i++) {
-        const a0 = i * step;
-        const a1 = a0 + step * 0.18;
-        const a2 = a0 + step * 0.32;
-        const a3 = a0 + step * 0.68;
-        const a4 = a0 + step * 0.82;
+      // Metallic gradient silhouette body
+      const bodyGrad = ctx.createLinearGradient(-outerR, -outerR, outerR, outerR);
+      bodyGrad.addColorStop(0, palette.highlight);
+      bodyGrad.addColorStop(0.45, palette.mid);
+      bodyGrad.addColorStop(1, palette.shadow);
 
-        if (i === 0) {
-          ctx.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
-        } else {
-          ctx.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
-        }
-        ctx.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
-        ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
-        ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
-        ctx.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
-      }
-      ctx.closePath();
-      ctx.fillStyle = fillColor;
+      traceGearPath();
+      ctx.fillStyle = bodyGrad;
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = palette.rim;
       ctx.stroke();
 
+      // Mechanical silhouette cutouts (spokes / windows)
+      const rimR = rootR * 0.77;
+      const hubR = Math.max(13, rootR * 0.34);
+
+      if (teeth >= 14 && rimR > hubR + 9) {
+        const cutouts = teeth >= 26 ? 6 : 5;
+        const gapAngle = Math.min(0.22, (Math.PI * 0.58) / cutouts);
+        const slice = (Math.PI * 2) / cutouts;
+
+        for (let i = 0; i < cutouts; i++) {
+          const startA = i * slice + gapAngle * 0.5;
+          const endA = (i + 1) * slice - gapAngle * 0.5;
+          if (endA > startA + 0.14) {
+            ctx.beginPath();
+            ctx.arc(0, 0, rimR, startA, endA);
+            ctx.arc(0, 0, hubR, endA, startA, true);
+            ctx.closePath();
+            ctx.fillStyle = "#0f172a";
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = palette.cutoutEdge;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Solid center hub
+      const hubGrad = ctx.createRadialGradient(-hubR * 0.3, -hubR * 0.3, 2, 0, 0, hubR);
+      hubGrad.addColorStop(0, palette.highlight);
+      hubGrad.addColorStop(0.6, palette.mid);
+      hubGrad.addColorStop(1, palette.shadow);
+
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(8, rootR * 0.28), 0, Math.PI * 2);
+      ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = hubGrad;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = palette.rim;
+      ctx.stroke();
+
+      // Center axle hole + rotation indicator notch
+      const boreR = Math.max(5, hubR * 0.34);
+      ctx.beginPath();
+      ctx.arc(0, 0, boreR, 0, Math.PI * 2);
       ctx.fillStyle = "#0f172a";
       ctx.fill();
-      ctx.stroke();
 
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.max(10, rootR * 0.75), 0);
+      ctx.moveTo(boreR, 0);
+      ctx.lineTo(rootR * 0.9, 0);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = palette.highlight;
       ctx.stroke();
 
       ctx.restore();
@@ -296,8 +375,8 @@
       const x1 = centerX - (dist * r2) / (r1 + r2);
       const x2 = x1 + dist;
 
-      drawGear(x1, cy, r1, n1, angle1, "#38bdf8", "rgba(56, 189, 248, 0.16)");
-      drawGear(x2, cy, r2, n2, angle2, "#34d399", "rgba(52, 211, 153, 0.16)");
+      drawGear(x1, cy, r1, n1, angle1, silverGear);
+      drawGear(x2, cy, r2, n2, angle2, copperGear);
 
       requestAnimationFrame(render);
     }
