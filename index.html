@@ -6,13 +6,13 @@
   <title>Gear-Calculator — Web Ratio &amp; Visualizer</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #e2e8f0;
-      --accent-2: #fb923c;
+      --bg: #FFF4CC;
+      --panel: #FFFDF5;
+      --border: #FF8C00;
+      --text: #1F160A;
+      --muted: #6E4716;
+      --accent: #475569;
+      --accent-2: #D95D00;
     }
 
     * { box-sizing: border-box; }
@@ -27,18 +27,21 @@
 
     header {
       padding: 1.5rem 1.25rem;
-      border-bottom: 1px solid var(--border);
-      background: #111827;
+      border-bottom: 2px solid var(--border);
+      background: #FF8C00;
+      color: #FFF4CC;
     }
 
     header h1 {
       margin: 0 0 0.25rem;
       font-size: 1.5rem;
+      color: #FFF4CC;
     }
 
     header p {
       margin: 0;
-      color: var(--muted);
+      color: #FFF4CC;
+      opacity: 0.92;
       font-size: 0.95rem;
     }
 
@@ -53,14 +56,16 @@
 
     .card {
       background: var(--panel);
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       border-radius: 12px;
       padding: 1.25rem;
+      box-shadow: 0 6px 0 rgba(255, 140, 0, 0.2);
     }
 
     .card h2 {
       margin: 0 0 1rem;
       font-size: 1.1rem;
+      color: #C2410C;
     }
 
     .field {
@@ -71,6 +76,7 @@
       display: block;
       font-size: 0.85rem;
       color: var(--muted);
+      font-weight: 600;
       margin-bottom: 0.3rem;
     }
 
@@ -78,10 +84,17 @@
       width: 100%;
       padding: 0.55rem 0.7rem;
       border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
+      border: 1.5px solid #E5A93C;
+      background: #FFF4CC;
       color: var(--text);
       font-size: 1rem;
+      font-weight: 600;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #FF8C00;
+      box-shadow: 0 0 0 3px rgba(255, 140, 0, 0.25);
     }
 
     .stats {
@@ -92,8 +105,8 @@
     }
 
     .stat {
-      background: var(--bg);
-      border: 1px solid var(--border);
+      background: #FFF4CC;
+      border: 1.5px solid #F2B84B;
       border-radius: 8px;
       padding: 0.75rem;
     }
@@ -101,6 +114,7 @@
     .stat .label {
       font-size: 0.78rem;
       color: var(--muted);
+      font-weight: 600;
     }
 
     .stat .value {
@@ -118,8 +132,8 @@
       width: 100%;
       height: 300px;
       display: block;
-      background: var(--bg);
-      border: 1px solid var(--border);
+      background: #FFF4CC;
+      border: 1.5px solid #E5A93C;
       border-radius: 10px;
     }
 
@@ -205,19 +219,21 @@
     let lastTime = performance.now();
 
     const silverGear = {
-      highlight: "#f8fafc",
+      highlight: "#ffffff",
       mid: "#94a3b8",
       shadow: "#334155",
-      rim: "#e2e8f0",
-      cutoutEdge: "#475569",
+      rim: "#1e293b",
+      cutoutEdge: "#334155",
+      holeFill: "#FFF4CC",
     };
 
     const copperGear = {
       highlight: "#ffedd5",
       mid: "#ea580c",
       shadow: "#7c2d12",
-      rim: "#fdba74",
-      cutoutEdge: "#9a3412",
+      rim: "#431407",
+      cutoutEdge: "#7c2d12",
+      holeFill: "#FFF4CC",
     };
 
     function getParams() {
@@ -273,10 +289,10 @@
 
       // Silhouette drop shadow
       ctx.save();
-      ctx.translate(3, 6);
+      ctx.translate(4, 7);
       ctx.rotate(angle);
       traceGearPath();
-      ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
+      ctx.fillStyle = "rgba(120, 53, 15, 0.22)";
       ctx.fill();
       ctx.restore();
 
@@ -291,7 +307,7 @@
       traceGearPath();
       ctx.fillStyle = bodyGrad;
       ctx.fill();
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.75;
       ctx.strokeStyle = palette.rim;
       ctx.stroke();
 
@@ -312,7 +328,7 @@
             ctx.arc(0, 0, rimR, startA, endA);
             ctx.arc(0, 0, hubR, endA, startA, true);
             ctx.closePath();
-            ctx.fillStyle = "#0f172a";
+            ctx.fillStyle = palette.holeFill;
             ctx.fill();
             ctx.lineWidth = 1.5;
             ctx.strokeStyle = palette.cutoutEdge;
@@ -339,14 +355,17 @@
       const boreR = Math.max(5, hubR * 0.34);
       ctx.beginPath();
       ctx.arc(0, 0, boreR, 0, Math.PI * 2);
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = palette.holeFill;
       ctx.fill();
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = palette.rim;
+      ctx.stroke();
 
       ctx.beginPath();
       ctx.moveTo(boreR, 0);
       ctx.lineTo(rootR * 0.9, 0);
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = palette.highlight;
+      ctx.strokeStyle = palette.rim;
       ctx.stroke();
 
       ctx.restore();
