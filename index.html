@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gear-Calculator — Web Ratio &amp; Visualizer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      padding: 1.5rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: #111827;
+    }
+
+    header h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.5rem;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 1.5rem auto;
+      padding: 0 1.25rem 2.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .card h2 {
+      margin: 0 0 1rem;
+      font-size: 1.1rem;
+    }
+
+    .field {
+      margin-bottom: 0.9rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+
+    .stat .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .stat .value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 0.15rem;
+    }
+
+    .stat .value.green {
+      color: var(--accent-2);
+    }
+
+    canvas {
+      width: 100%;
+      height: 300px;
+      display: block;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .hint {
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gear-Calculator Web</h1>
+    <p>Interactive gear ratio calculator and meshed gear visualizer companion to the C++ project.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Parameters</h2>
+
+      <div class="field">
+        <label for="teeth1">Driver Gear Teeth (N1)</label>
+        <input id="teeth1" type="number" min="6" max="120" value="16" />
+      </div>
+
+      <div class="field">
+        <label for="teeth2">Driven Gear Teeth (N2)</label>
+        <input id="teeth2" type="number" min="6" max="120" value="32" />
+      </div>
+
+      <div class="field">
+        <label for="module">Module (m, mm) — Optional for Center Distance</label>
+        <input id="module" type="number" min="0.5" max="20" step="0.5" value="2" />
+      </div>
+
+      <div class="field">
+        <label for="rpm1">Input Speed (RPM)</label>
+        <input id="rpm1" type="number" min="1" max="10000" value="120" />
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="label">Gear Ratio (N2 / N1)</div>
+          <div id="ratioOut" class="value">2.00 : 1</div>
+        </div>
+        <div class="stat">
+          <div class="label">Output Speed</div>
+          <div id="rpm2Out" class="value green">60.0 RPM</div>
+        </div>
+        <div class="stat">
+          <div class="label">Center Distance</div>
+          <div id="centerOut" class="value">48.0 mm</div>
+        </div>
+        <div class="stat">
+          <div class="label">Torque Multiplier</div>
+          <div id="torqueOut" class="value green">2.00x</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Live Mesh Visualizer</h2>
+      <canvas id="gearCanvas" width="600" height="360"></canvas>
+      <p class="hint">Driven gear rotates in the opposite direction at N1 / N2 times the driver speed.</p>
+    </section>
+  </main>
+
+  <script>
+    const teeth1El = document.getElementById("teeth1");
+    const teeth2El = document.getElementById("teeth2");
+    const moduleEl = document.getElementById("module");
+    const rpm1El = document.getElementById("rpm1");
+
+    const ratioOut = document.getElementById("ratioOut");
+    const rpm2Out = document.getElementById("rpm2Out");
+    const centerOut = document.getElementById("centerOut");
+    const torqueOut = document.getElementById("torqueOut");
+
+    const canvas = document.getElementById("gearCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let angle1 = 0;
+    let lastTime = performance.now();
+
+    function getParams() {
+      const n1 = Math.max(6, Math.min(120, Number(teeth1El.value) || 16));
+      const n2 = Math.max(6, Math.min(120, Number(teeth2El.value) || 32));
+      const mod = Math.max(0.5, Number(moduleEl.value) || 2);
+      const rpm1 = Math.max(1, Number(rpm1El.value) || 120);
+      return { n1, n2, mod, rpm1 };
+    }
+
+    function updateStats() {
+      const { n1, n2, mod, rpm1 } = getParams();
+      const ratio = n2 / n1;
+      const rpm2 = rpm1 / ratio;
+      const centerDist = (mod * (n1 + n2)) / 2;
+
+      ratioOut.textContent = `${ratio.toFixed(2)} : 1`;
+      rpm2Out.textContent = `${rpm2.toFixed(1)} RPM`;
+      centerOut.textContent = `${centerDist.toFixed(1)} mm`;
+      torqueOut.textContent = `${ratio.toFixed(2)}x`;
+    }
+
+    function drawGear(cx, cy, pitchRadius, teeth, angle, strokeColor, fillColor) {
+      const toothDepth = Math.min(14, Math.max(5, (pitchRadius * 2 * Math.PI) / (teeth * 2.4)));
+      const outerR = pitchRadius + toothDepth * 0.55;
+      const rootR = pitchRadius - toothDepth * 0.45;
+      const step = (Math.PI * 2) / teeth;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      ctx.beginPath();
+      for (let i = 0; i < teeth; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.18;
+        const a2 = a0 + step * 0.32;
+        const a3 = a0 + step * 0.68;
+        const a4 = a0 + step * 0.82;
+
+        if (i === 0) {
+          ctx.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+        } else {
+          ctx.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+        }
+        ctx.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
+        ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+        ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+        ctx.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = strokeColor;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(8, rootR * 0.28), 0, Math.PI * 2);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.max(10, rootR * 0.75), 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function render(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      const { n1, n2, rpm1 } = getParams();
+      const omega1 = (rpm1 / 60) * Math.PI * 2;
+      angle1 += omega1 * dt;
+      const angle2 = -angle1 * (n1 / n2) + Math.PI / n2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const maxSpan = canvas.width * 0.72;
+      const totalTeeth = n1 + n2;
+      const pxPerTooth = maxSpan / totalTeeth;
+      const r1 = Math.max(24, n1 * pxPerTooth * 0.5);
+      const r2 = Math.max(24, n2 * pxPerTooth * 0.5);
+
+      const centerX = canvas.width * 0.5;
+      const cy = canvas.height * 0.5;
+      const dist = r1 + r2;
+      const x1 = centerX - (dist * r2) / (r1 + r2);
+      const x2 = x1 + dist;
+
+      drawGear(x1, cy, r1, n1, angle1, "#38bdf8", "rgba(56, 189, 248, 0.16)");
+      drawGear(x2, cy, r2, n2, angle2, "#34d399", "rgba(52, 211, 153, 0.16)");
+
+      requestAnimationFrame(render);
+    }
+
+    [teeth1El, teeth2El, moduleEl, rpm1El].forEach((el) => {
+      el.addEventListener("input", updateStats);
+    });
+
+    updateStats();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
